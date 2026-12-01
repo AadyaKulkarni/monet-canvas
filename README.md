@@ -7,7 +7,7 @@ A real-time, in-browser painting tool that turns rough color sketches into Monet
 ## How it works
 
 1. Paint rough shapes and colors on the canvas.
-2. A small neural network, running in your browser via WebGPU (with a WASM fallback), renders them as an impressionist painting.
+2. A small neural network which is running in your browser via WebGPU (with a WASM fallback), renders them as an impressionist painting.
 
 ## Project structure
 

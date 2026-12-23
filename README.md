@@ -2,12 +2,31 @@
 
 A real-time, in-browser painting tool that turns rough color sketches into Monet-style paintings. The model runs entirely on your device, so there's no server and nothing is uploaded.
 
-**Status:** in development
+![A rough sketch of a poppy field next to the painting made from it](docs/screenshot.png)
+
+**Status:** working end to end in the browser. Next: evaluation and a better model. See [PLAN.md](PLAN.md).
 
 ## How it works
 
-1. Paint rough shapes and colors on the canvas.
-2. A small neural network which is running in your browser via WebGPU (with a WASM fallback), renders them as an impressionist painting.
+1. You paint rough shapes and colours on the canvas.
+2. Bare paper is filled from nearby colours and the sketch is softened, so it resembles the model's training inputs.
+3. A small neural network (1.78M-parameter U-Net, trained on Monet paintings) suggests painting colours and light. It runs in your browser with WebGPU, or WebAssembly where WebGPU is missing.
+4. A brushstroke engine paints the result in layered strokes that follow your shapes. This step is hand-written code, not the neural network.
+
+## Run it
+
+```
+cd web
+npm install
+npm run dev
+```
+
+To export a newly trained model to the site, run this from `ml/` with the venv active:
+
+```
+pip install onnx onnxruntime onnxscript
+python scripts/export_onnx.py --ckpt runs/gan20b/last.pt
+```
 
 ## Project structure
 
@@ -22,13 +41,15 @@ PyTorch · ONNX · onnxruntime-web (WebGPU) · TypeScript · Vite
 
 ## Roadmap
 
-- [ ] Live site with a drawing canvas
-- [ ] Monet dataset from public-domain museum collections
-- [ ] Baseline model trained
-- [ ] Real-time in-browser inference
+- [x] Live site with a drawing canvas
+- [x] Monet dataset and train/val/test splits
+- [x] Baseline model trained
+- [x] In-browser inference with the trained model
+- [x] Visible brushwork
 - [ ] Evaluation (FID/KID, blind test, latency across devices)
+- [ ] Model retrained on sketch-like inputs
 - [ ] Browser extension
 
 ## Data
 
-Training images come from public-domain and open-access museum collections. Sources and licenses
+The model is trained on the Berkeley Monet dataset from Kaggle (1,193 images). Kaggle lists its licence as unknown, so the images are not included in this repository. A further 33 public-domain Monet paintings from the Art Institute of Chicago are kept aside for demos and testing.

@@ -33,3 +33,28 @@
 - Feedback after first use: a drawn flower came out as a blur. Causes: the sketch was softened before painting, and the finest strokes were wider than a petal detail. Fix: the sketch canvas is now 512 px, shapes and edges come straight from the sketch, the model only shifts colour and light smoothly, and small shapes get two extra layers of fine strokes with simple light and shade.
 - That fix makes full paintings slower: brushwork 890-1570 ms and drafts about 500 ms on the same test machine (timings vary a lot between runs there).
 - Limit: the site paints what was drawn. It does not turn a scribble into a detailed flower. That would need a much larger generative model.
+
+## Phase 4: evaluation (in progress)
+Learned part: the U-Net (colour and light). Coded part: the brushwork.
+
+| Measure | Sketch blobs, untouched | Model only | Brushwork only | Both (the site) |
+| --- | --- | --- | --- | --- |
+| KID, 60 test images, lower is better | 0.149 ± 0.009 | 0.179 ± 0.012 | 0.187 ± 0.010 | 0.194 ± 0.010 |
+| KID before strokes were softened | same | same | 0.227 ± 0.012 | 0.231 ± 0.013 |
+| Blind-test votes | not used | waiting | waiting | waiting |
+| Laptop time per full painting | | waiting | waiting | waiting |
+| Phone time per full painting | | waiting | waiting | waiting |
+
+- KID (ml/scripts/kid.py) compares paintings made from blobbed test paintings with the originals, at 256 px. 100 subsets of 30.
+- This is a bad result. By KID, neither the model nor the brushwork brings the picture closer to real Monets than the blurred input. The input is made from the same paintings, which favours it, and 60 images is very few. But the order should not be explained away.
+- The model makes little visible difference once brushwork is on. The blind test decides whether it earns its 6.8 MB.
+- The first run showed strokes of equal strength everywhere, like mosaic. Skies and other calm areas now get softer strokes. That change was made after looking at these 60 images, so the lower second score is slightly optimistic.
+- Fixed on the way: strokes could miss a spot and leave bare beige patches. There is now an underpainting.
+- Blind test: /test.html. Sketch collector: /test.html?collect. Count votes with ml/scripts/votes.py.
+
+### Collecting 20 sketches
+1. Send people the link /test.html?collect. They draw for about two minutes, press Save sketch, and send you the file.
+2. Aim for 20 sketches from at least 5 people, with no example to copy.
+3. Put the PNG files in web/public/sketches and list their names in index.json there, for example ["a.png", "b.png"].
+4. Send people /test.html. With 20 sketches it is 60 pairs. Until then it uses the three built-in examples, 9 pairs.
+5. Put the votes files in one folder and run: python scripts/votes.py that-folder

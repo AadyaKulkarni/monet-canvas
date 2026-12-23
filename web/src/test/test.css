@@ -1,0 +1,6 @@
+.pair { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+.pair[hidden] { display: none; }
+.pair.waiting { opacity: 0.35; pointer-events: none; }
+.pair button { padding: 0.5rem; border-radius: 8px; border: 2px solid rgba(128, 128, 128, 0.5); }
+.pair button:hover, .pair button:focus-visible { border-color: #2f6fdf; }
+.pair canvas { display: block; width: min(86vw, 460px); height: auto; margin-bottom: 0.4rem; }

@@ -50,6 +50,7 @@ Learned part: the U-Net (colour and light). Coded part: the brushwork.
 - The model makes little visible difference once brushwork is on. The blind test decides whether it earns its 6.8 MB.
 - The first run showed strokes of equal strength everywhere, like mosaic. Skies and other calm areas now get softer strokes. That change was made after looking at these 60 images, so the lower second score is slightly optimistic.
 - Fixed on the way: strokes could miss a spot and leave bare beige patches. There is now an underpainting.
+- Also fixed: a rounding error in the flow field could paint a stray black stroke. The KID row above was measured after this fix.
 - Blind test: /test.html. Sketch collector: /test.html?collect. Count votes with ml/scripts/votes.py.
 
 ### Collecting 20 sketches

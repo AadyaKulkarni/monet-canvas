@@ -53,7 +53,8 @@ function flowField(guide: Float32Array, n: number) {
     for (let x = 0; x < n; x++) {
       const i = y * n + x;
       const xx = t[i * 3], yy = t[i * 3 + 1], xy = t[i * 3 + 2];
-      const strength = Math.min(1, Math.sqrt(xx + yy) / 9);
+      // Rounding in blur() can leave a tiny negative number, and its root would paint a black stroke.
+      const strength = Math.min(1, Math.sqrt(Math.max(0, xx + yy)) / 9);
       let a = 0.5 * Math.atan2(2 * xy, xx - yy) + Math.PI / 2; // along the edge
       if (Math.cos(a) < 0) a += Math.PI;
       const calm = 0.28 * Math.sin(x * 0.0225 + Math.sin(y * 0.03) * 1.7) + 0.12 * Math.sin(y * 0.055);

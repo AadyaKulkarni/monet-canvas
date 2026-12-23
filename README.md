@@ -4,7 +4,7 @@
 
 A real-time, in-browser painting tool that turns rough color sketches into Monet-style paintings. The model runs entirely on your device, so there's no server and nothing is uploaded.
 
-![A rough sketch of a poppy field next to the painting made from it](docs/screenshot.png)
+![Flowers being sketched on the left, and turning into a painting on the right](docs/demo.gif)
 
 **Status:** working end to end in the browser. Next: evaluation and a better model. See [PLAN.md](PLAN.md).
 
@@ -13,7 +13,7 @@ A real-time, in-browser painting tool that turns rough color sketches into Monet
 1. You paint rough shapes and colours on the canvas.
 2. Bare paper is filled from nearby colours and the sketch is softened, so it resembles the model's training inputs.
 3. A small neural network (1.78M-parameter U-Net, trained on Monet paintings) suggests painting colours and light. It runs in your browser with WebGPU, or WebAssembly where WebGPU is missing.
-4. A brushstroke engine paints the result in layered strokes that follow your shapes. This step is hand-written code, not the neural network.
+4. A brushstroke engine paints the result in layered strokes that follow your shapes, with extra fine strokes on small ones such as petals and stems. This step is hand-written code, not the neural network.
 
 ## Run it
 

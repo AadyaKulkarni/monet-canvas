@@ -1,6 +1,6 @@
 // Runs the model and the brushwork off the main thread, so drawing stays smooth.
 import { MonetModel } from './model';
-import { prepareSketch } from './prepare';
+import { half, makeGuide, prepareSketch } from './prepare';
 import { paintStrokes } from './strokes';
 
 const post = (message: unknown, transfer: Transferable[] = []) =>
@@ -24,7 +24,7 @@ self.onmessage = async (e: MessageEvent) => {
     return;
   }
   try {
-    const sketch = prepareSketch(msg.image as ImageData);
+    const sketch = prepareSketch(half(msg.image as ImageData));
     if (!sketch) {
       post({ type: 'rendered', image: null });
       return;
@@ -32,8 +32,7 @@ self.onmessage = async (e: MessageEvent) => {
     const t0 = performance.now();
     const colours = model ? await model.run(sketch) : sketch;
     const t1 = performance.now();
-    // Keep the picked colours recognisable: the model shifts them, sometimes a lot.
-    const guide = sketch.map((v, i) => v * 0.45 + colours[i] * 0.55);
+    const guide = makeGuide(msg.image, sketch, colours);
     const ctx = msg.draft ? quick : full;
     paintStrokes(ctx, guide, msg.image.width, msg.draft);
     const t2 = performance.now();

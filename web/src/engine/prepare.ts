@@ -15,7 +15,7 @@ export function prepareSketch(src: ImageData): Float32Array | null {
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const i = (y * W + x) * 4;
-      if (data[i] > 250 && data[i + 1] > 250 && data[i + 2] > 250) continue;
+      if (isPaper(data, i)) continue;
       const c = Math.floor(y / cell) * GRID + Math.floor(x / cell);
       for (let k = 0; k < 3; k++) level.rgb[c * 3 + k] += data[i + k];
       level.a[c]++;
@@ -65,11 +65,81 @@ export function prepareSketch(src: ImageData): Float32Array | null {
   const out = resize(pyramid[0].rgb, GRID, W);
   for (let p = 0; p < W * H; p++) {
     const i = p * 4;
-    if (data[i] > 250 && data[i + 1] > 250 && data[i + 2] > 250) continue;
+    if (isPaper(data, i)) continue;
     for (let k = 0; k < 3; k++) out[p * 3 + k] = out[p * 3 + k] * 0.4 + data[i + k] * 0.6;
   }
   return blur(out, W, H, 2);
 }
+
+/** Halve an image, for the model. Any bare paper in a pixel is left out of its average. */
+export function half(src: ImageData): ImageData {
+  const n = src.width / 2;
+  const out = new ImageData(n, n);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const sum = [0, 0, 0];
+      let count = 0;
+      for (let q = 0; q < 4; q++) {
+        const i = ((y * 2 + (q >> 1)) * src.width + x * 2 + (q & 1)) * 4;
+        if (isPaper(src.data, i)) continue;
+        for (let k = 0; k < 3; k++) sum[k] += src.data[i + k];
+        count++;
+      }
+      const o = (y * n + x) * 4;
+      for (let k = 0; k < 3; k++) out.data[o + k] = count ? sum[k] / count : 255;
+      out.data[o + 3] = 255;
+    }
+  }
+  return out;
+}
+
+/**
+ * The colours to paint, at full sketch size. Shapes and edges come straight from
+ * the sketch. The model only shifts colour and light, smoothly, so it cannot blur them.
+ */
+export function makeGuide(sketch: ImageData, prepared: Float32Array, colours: Float32Array): Float32Array {
+  const n = sketch.width;
+  const m = n / 2;
+  const shift = resize(blur(colours.map((v, i) => v - prepared[i]), m, m, 4), m, n);
+  const ground = resize(prepared, m, n);
+  const out = new Float32Array(n * n * 3);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const p = y * n + x;
+      const paper = isPaper(sketch.data, p * 4);
+      const from = paper ? 0 : solid(sketch, x, y);
+      for (let k = 0; k < 3; k++) {
+        out[p * 3 + k] = (paper ? ground[p * 3 + k] : sketch.data[from + k]) + shift[p * 3 + k] * 0.55;
+      }
+    }
+  }
+  return out;
+}
+
+/** Stroke edges fade into white paper, which would leave pale specks. Use the solid colour next to them. */
+function solid(src: ImageData, x: number, y: number): number {
+  const n = src.width;
+  const d = src.data;
+  const at = (dx: number, dy: number) =>
+    (Math.min(n - 1, Math.max(0, y + dy)) * n + Math.min(n - 1, Math.max(0, x + dx))) * 4;
+  let best = at(0, 0);
+  let nearPaper = false;
+  let darkest = d[best] + d[best + 1] + d[best + 2];
+  for (let dy = -2; dy <= 2; dy++) {
+    for (let dx = -2; dx <= 2; dx++) {
+      const i = at(dx, dy);
+      if (isPaper(d, i)) nearPaper = true;
+      const sum = d[i] + d[i + 1] + d[i + 2];
+      if (sum < darkest) {
+        darkest = sum;
+        best = i;
+      }
+    }
+  }
+  return nearPaper ? best : at(0, 0);
+}
+
+const isPaper = (d: Uint8ClampedArray, i: number) => d[i] > 250 && d[i + 1] > 250 && d[i + 2] > 250;
 
 /** Bilinear resize of a square RGB image. */
 function resize(src: Float32Array, n: number, m: number): Float32Array {

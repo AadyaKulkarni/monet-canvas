@@ -53,5 +53,5 @@ export const EXAMPLES: { name: string; strokes: Stroke[] }[] = [
 ];
 
 export function loadExample(drawing: DrawingCanvas, index: number): void {
-  drawing.replace(EXAMPLES[index].strokes.map(([color, size, ...points]) => ({ color, size, points })));
+  drawing.replace(EXAMPLES[index].strokes.map(([color, size, ...points]) => ({ color, size: size * 2, points: points.map((p) => p * 2) })));
 }

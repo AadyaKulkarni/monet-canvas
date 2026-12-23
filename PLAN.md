@@ -26,7 +26,7 @@ It is done when:
 ## What is left, in order
 
 ### 3. Finish and launch
-- [ ] Merge the Phase 3 pull request, which deploys the site.
+- [x] Merge the Phase 3 pull request, which deploys the site.
 - [ ] Try it on your laptop with WebGPU and on a phone. Record the timings from the status line in NOTES.md.
 - [ ] If the full picture takes over 0.5 s on your laptop, speed up strokes.ts.
 - [x] Add the live link to the README.

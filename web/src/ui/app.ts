@@ -24,7 +24,7 @@ export async function mountApp(root: HTMLElement, renderer: Renderer): Promise<v
     <section class="toolbar">
       <div class="swatches" id="swatches"></div>
       <label class="tool">Custom <input id="custom" type="color" value="#7a5c8e" /></label>
-      <label class="tool">Brush <input id="size" type="range" min="4" max="60" value="24" /></label>
+      <label class="tool">Brush <input id="size" type="range" min="2" max="60" value="24" /></label>
       <button id="undo" type="button">Undo</button>
       <button id="clear" type="button">Clear</button>
       <button id="save" type="button">Save painting</button>
@@ -38,8 +38,8 @@ export async function mountApp(root: HTMLElement, renderer: Renderer): Promise<v
   `;
 
   const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>('#' + id)!;
-  const drawing = new DrawingCanvas(256);
-  drawing.size = 24;
+  const drawing = new DrawingCanvas(512);
+  drawing.size = 48;
   $('draw-host').appendChild(drawing.canvas);
 
   const outCanvas = $<HTMLCanvasElement>('out');
@@ -76,7 +76,7 @@ export async function mountApp(root: HTMLElement, renderer: Renderer): Promise<v
 
   // Controls
   $<HTMLInputElement>('size').addEventListener('input', (e) => {
-    drawing.size = Number((e.target as HTMLInputElement).value);
+    drawing.size = Number((e.target as HTMLInputElement).value) * 2; // the sketch is 512 px, sizes are for 256
   });
   $('undo').addEventListener('click', () => drawing.undo());
   $('clear').addEventListener('click', () => drawing.clear());

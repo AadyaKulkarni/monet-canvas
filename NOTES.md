@@ -26,7 +26,10 @@
 ## Phase 3: real model in the browser
 - Export: ml/scripts/export_onnx.py, opset 18, one 6.8 MB file (web/public/monet.onnx). Largest difference from PyTorch on a random input: 2.7e-06.
 - Test on hand-style sketches (flat strokes, hard edges, white paper): the model alone is not enough. gan20b mostly blurs the sketch, adds dark halos around strokes and shifts colours, e.g. a yellow sun turns brown. It learned to tidy blobs, not to paint.
-- Fix: prepare.ts makes the sketch look like a training blob, the model output is blended 55/45 with the sketch colours, and strokes.ts paints that guide as layered brushstrokes. The brushwork is hand-written code, not learned.
+- Fix: prepare.ts makes the sketch look like a training blob, and strokes.ts paints the result as layered brushstrokes. The brushwork is hand-written code, not learned.
 - Rendering runs in a worker. Quick 384 px drafts are shown mid-stroke, and the full 768 px picture when the brush lifts.
 - Speed in headless Chromium, 2 CPU cores, no GPU, WebAssembly: model 100-175 ms, brushwork about 185 ms (draft) and 700-930 ms (full). Not measured on a real laptop, a phone or WebGPU yet.
 - The Phase 0 tiny model and smoke test were removed. The status line under the canvas now shows timings for the real model.
+- Feedback after first use: a drawn flower came out as a blur. Causes: the sketch was softened before painting, and the finest strokes were wider than a petal detail. Fix: the sketch canvas is now 512 px, shapes and edges come straight from the sketch, the model only shifts colour and light smoothly, and small shapes get two extra layers of fine strokes with simple light and shade.
+- That fix makes full paintings slower: brushwork 890-1570 ms and drafts about 500 ms on the same test machine (timings vary a lot between runs there).
+- Limit: the site paints what was drawn. It does not turn a scribble into a detailed flower. That would need a much larger generative model.

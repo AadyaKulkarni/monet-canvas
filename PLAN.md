@@ -21,7 +21,7 @@ It is done when:
 | 3. Model and brushwork in the browser | Live. Needs timings from real devices |
 | 4. Evaluation | KID measured, blind-test page built. Needs people's sketches and votes |
 | 5. Better model | Not started |
-| 6. Monet cursor extension | Not started |
+| 6. Monet cursor extension | Built and tested in Chromium. Needs trying in everyday Chrome |
 
 ## What is left, in order
 
@@ -47,9 +47,9 @@ Done when: NOTES.md has one table of results, good or bad.
 - [ ] Compare with gan20b on the same 20 sketches. Ship it only if people prefer it.
 
 ### 6. Monet cursor extension
-- [ ] Chrome extension that lays a transparent canvas over the current page and reuses src/engine.
-- [ ] Start with brushwork only. Add the model if speed allows.
-- [ ] Write up cursor versus canvas: speed, ease of use, which one people prefer.
+- [x] Chrome extension that lays a transparent canvas over the current page and reuses src/engine.
+- [x] Start with brushwork only. Add the model if speed allows.
+- [x] Write up cursor versus canvas: speed, ease of use, which one people prefer.
 
 ## Risks
 

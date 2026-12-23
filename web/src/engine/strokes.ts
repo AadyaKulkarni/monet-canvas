@@ -123,9 +123,24 @@ function smallShapes(guide: Float32Array, n: number): Float32Array {
 
 const clamp = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
 
-/** Strokes are laid out on a 768 px picture. A draft has the same layout, smaller and with less detail. */
-export function paintStrokes(ctx: Ctx, guide: Float32Array, n: number, draft: boolean): void {
-  const S = 768;
+/** For painting one brush mark onto something else, as the browser extension does. */
+export type Patch = {
+  /** Width of the square patch in pixels. */
+  size: number;
+  /** Where to paint, one value per guide pixel. Everything else stays transparent. */
+  mask: Uint8Array;
+  /** Skip strokes wider than this, so thin marks stay thin. */
+  maxWidth: number;
+  /** A different number for each mark, so marks do not repeat the same pattern. */
+  seed: number;
+};
+
+/**
+ * Strokes are laid out on a 768 px picture, or on a patch. A draft has the same
+ * layout, smaller and with less detail.
+ */
+export function paintStrokes(ctx: Ctx, guide: Float32Array, n: number, draft: boolean, patch?: Patch): void {
+  const S = patch ? patch.size : 768;
   const px = ctx.canvas.width;
   ctx.setTransform(px / S, 0, 0, px / S, 0, 0);
   const scale = S / n;
@@ -135,12 +150,13 @@ export function paintStrokes(ctx: Ctx, guide: Float32Array, n: number, draft: bo
     Math.min(n - 1, Math.max(0, Math.floor(y / scale))) * n + Math.min(n - 1, Math.max(0, Math.floor(x / scale)));
 
   ctx.globalAlpha = 1;
-  underpaint(ctx, guide, n, S);
+  underpaint(ctx, guide, n, S, patch?.mask);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
   LAYERS.forEach((layer, l) => {
     if (draft && (l === 3 || l === 5)) return;
+    if (patch && layer.width > patch.maxWidth) return;
     const gap = layer.width * 0.72;
     const cols = Math.ceil(S / gap) + 1;
     const count = cols * cols;
@@ -156,10 +172,11 @@ export function paintStrokes(ctx: Ctx, guide: Float32Array, n: number, draft: bo
     }
 
     for (const cell of order) {
-      const rnd = random(cell * 7919 + l * 104729);
+      const rnd = random(cell * 7919 + l * 104729 + (patch ? patch.seed * 15485863 : 0));
       const cx = ((cell % cols) + rnd() - 0.5) * gap;
       const cy = (Math.floor(cell / cols) + rnd() - 0.5) * gap;
       const g = at(cx, cy);
+      if (patch && !patch.mask[g]) continue;
       // Fine strokes gather around edges and thin out in calm areas.
       if (layer.detail ? small[g] < rnd() : rnd() > layer.keep + edge[g] * 0.6) continue;
 
@@ -239,6 +256,7 @@ export function paintStrokes(ctx: Ctx, guide: Float32Array, n: number, draft: bo
         const g = at(x, y);
         x += sign * (dx[g] * ct - dy[g] * st) * step;
         y += sign * (dx[g] * st + dy[g] * ct) * step;
+        if (patch && !patch.mask[at(x, y)]) break;
         const h = at(x, y) * 3;
         const diff = Math.abs(guide[h] - guide[g0]) + Math.abs(guide[h + 1] - guide[g0 + 1]) + Math.abs(guide[h + 2] - guide[g0 + 2]);
         if (diff > tolerance) break;
@@ -256,11 +274,11 @@ export function paintStrokes(ctx: Ctx, guide: Float32Array, n: number, draft: bo
 }
 
 /** A plain layer of the picture's own colours, so no bare canvas shows between strokes. */
-function underpaint(ctx: Ctx, guide: Float32Array, n: number, S: number): void {
+function underpaint(ctx: Ctx, guide: Float32Array, n: number, S: number, mask?: Uint8Array): void {
   const image = new ImageData(n, n);
   for (let i = 0; i < n * n; i++) {
     for (let k = 0; k < 3; k++) image.data[i * 4 + k] = guide[i * 3 + k];
-    image.data[i * 4 + 3] = 255;
+    image.data[i * 4 + 3] = !mask || mask[i] ? 255 : 0;
   }
   const small = new OffscreenCanvas(n, n);
   small.getContext('2d')!.putImageData(image, 0, 0);
@@ -276,6 +294,7 @@ function relief(ctx: Ctx, S: number): void {
   for (let y = 1; y < S - 1; y++) {
     for (let x = 1; x < S - 1; x++) {
       const i = y * S + x;
+      if (d[i * 4 + 3] === 0) continue;
       const slope = lum[i] * 2 - lum[i - S - 1] - lum[i - 1];
       const weave = ((x >> 1) + (y >> 1)) % 2 ? 1.2 : -1.2;
       const e = Math.max(-13, Math.min(13, slope * 0.26)) + weave;

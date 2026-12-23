@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:extension": "tsc -p ../extension && vite build -c vite.extension.config.ts"
   },
   "devDependencies": {
     "typescript": "~7.0.2",

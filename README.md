@@ -6,7 +6,13 @@ A real-time, in-browser painting tool that turns rough color sketches into Monet
 
 ![Flowers being sketched on the left, and turning into a painting on the right](docs/demo.gif)
 
-**Status:** working end to end in the browser. Next: evaluation and a better model. See [PLAN.md](PLAN.md).
+**Status:** the canvas and the browser extension both work. The human blind test is still to come. See [PLAN.md](PLAN.md).
+
+## Monet Cursor
+
+A Chrome extension that lets you paint over any web page. [How to load it](extension/README.md) · [How it compares with the canvas](docs/cursor-vs-canvas.md)
+
+![Water lilies painted over an article](docs/monet-cursor.png)
 
 ## How it works
 
@@ -36,10 +42,16 @@ python scripts/export_onnx.py --ckpt runs/gan20b/last.pt
 - `web/`: the website (Vite + TypeScript)
   - `src/engine/`: model loading, inference, and rendering (no UI code)
   - `src/ui/`: canvas, toolbar, and pages
+  - `src/test/`: blind test and sketch collector
+- `extension/`: the Monet Cursor for Chrome
 
 ## Tech
 
 PyTorch · ONNX · onnxruntime-web (WebGPU) · TypeScript · Vite
+
+## Results so far
+
+KID on 60 test paintings, lower is better: untouched blurred input 0.149, model only 0.179, brushwork only 0.187, both 0.194. By this measure the project does not yet beat its own input, and the network adds little once the brushwork is on. The blind test with people is the next check. Details and caveats are in [NOTES.md](NOTES.md).
 
 ## Roadmap
 
@@ -50,7 +62,7 @@ PyTorch · ONNX · onnxruntime-web (WebGPU) · TypeScript · Vite
 - [x] Visible brushwork
 - [ ] Evaluation (FID/KID, blind test, latency across devices)
 - [ ] Model retrained on sketch-like inputs
-- [ ] Browser extension
+- [x] Browser extension (not yet in the Chrome Web Store)
 
 ## Data
 

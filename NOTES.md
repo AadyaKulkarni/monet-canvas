@@ -59,3 +59,10 @@ Learned part: the U-Net (colour and light). Coded part: the brushwork.
 3. Put the PNG files in web/public/sketches and list their names in index.json there, for example ["a.png", "b.png"].
 4. Send people /test.html. With 20 sketches it is 60 pairs. Until then it uses the three built-in examples, 9 pairs.
 5. Put the votes files in one folder and run: python scripts/votes.py that-folder
+
+## Phase 6: Monet cursor
+- Chrome extension, Manifest V3, in extension/. Reuses paintStrokes() on a transparent patch around each mark. Brushwork only. Permissions: activeTab and scripting.
+- Adding this did not change the website's paintings: two examples were compared pixel by pixel before and after.
+- Tested in Chromium on a page with a strict content security policy and styles meant to break the overlay: paint, save, turn off, use the page, turn on again, clear.
+- Stress test: 180 random marks. It first found stray black strokes, caused by a rounding error in the flow field that also affected the website. After the fix, 0 opaque black pixels.
+- Not tested: a real click on the toolbar icon with only the two real permissions. The test sent that click from code and used an extra localhost permission. Also not tested: high-density screens, touch.

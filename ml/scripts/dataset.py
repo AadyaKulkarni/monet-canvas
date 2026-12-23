@@ -8,14 +8,19 @@ from torchvision.transforms.functional import to_tensor
 from torchvision.utils import save_image
 
 from blobify import random_blobify
+from sketchify import sketchify
 
 ML = Path(__file__).resolve().parents[1]
 
 
 class BlobMonet(Dataset):
-    """Returns (blob, painting) tensors in [-1, 1], shape 3x256x256."""
+    """Returns (blob, painting) tensors in [-1, 1], shape 3x256x256.
 
-    def __init__(self, split="train"):
+    `sketch` is the share of inputs that look like hand-drawn sketches instead of blobs.
+    """
+
+    def __init__(self, split="train", sketch=0.0):
+        self.sketch = sketch
         text = (ML / "splits" / f"{split}.txt").read_text(encoding="utf-8")
         self.files = [line for line in text.splitlines() if line.strip()]
         self.train = split == "train"
@@ -31,7 +36,9 @@ class BlobMonet(Dataset):
                 img = img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         else:
             rng = random.Random(1000 + i)  # same blob for the same image, every run
-        blob = random_blobify(img, rng)
+        # With sketch=0 this draws no extra random number, so old runs stay reproducible.
+        use_sketch = self.sketch > 0 and rng.random() < self.sketch
+        blob = sketchify(img, rng) if use_sketch else random_blobify(img, rng)
         return to_tensor(blob) * 2 - 1, to_tensor(img) * 2 - 1
 
 

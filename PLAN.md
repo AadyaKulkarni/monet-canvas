@@ -20,7 +20,7 @@ It is done when:
 | 2. First model | Done, but weak: it adds texture, not brushstrokes |
 | 3. Model and brushwork in the browser | Built and tested on a desktop browser without a GPU. Needs testing on real devices |
 | 4. Evaluation | Not started |
-| 5. Better model | Not started |
+| 5. Better model | Training code ready. Waiting for the blind test, then a GPU run |
 | 6. Monet cursor extension | Not started |
 
 ## What is left, in order
@@ -42,7 +42,7 @@ Done when: a friend can open the link on their phone and make a painting without
 Done when: NOTES.md has one table of results, good or bad.
 
 ### 5. Better model (only if the blind test says it is needed)
-- [ ] Train on sketch-like inputs: flat regions, hard edges, round strokes and patches of white paper, as well as the current blobs. This targets the failure found in Phase 3.
+- [ ] Train on sketch-like inputs (code ready, see NOTES.md): flat regions, hard edges, round strokes and patches of white paper, as well as the current blobs. This targets the failure found in Phase 3.
 - [ ] Add the Art Institute paintings, and other clearly licensed ones, to reduce reliance on the unknown-licence set.
 - [ ] Compare with gan20b on the same 20 sketches. Ship it only if people prefer it.
 

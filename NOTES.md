@@ -33,3 +33,15 @@
 - Feedback after first use: a drawn flower came out as a blur. Causes: the sketch was softened before painting, and the finest strokes were wider than a petal detail. Fix: the sketch canvas is now 512 px, shapes and edges come straight from the sketch, the model only shifts colour and light smoothly, and small shapes get two extra layers of fine strokes with simple light and shade.
 - That fix makes full paintings slower: brushwork 890-1570 ms and drafts about 500 ms on the same test machine (timings vary a lot between runs there).
 - Limit: the site paints what was drawn. It does not turn a scribble into a detailed flower. That would need a much larger generative model.
+
+## Phase 5: better model (prepared, not trained)
+- Only train this if the Phase 4 blind test shows that "both" does not beat "brushwork only".
+- ml/scripts/sketchify.py makes inputs like real sketches: flat colours, hard edges, round strokes, white paper. Preview: python scripts/sketchify.py
+- Checked on a CPU with the 60 test images: loading is repeatable and the loss falls over a few steps from gan20b. No full training run has been done.
+- Command, from ml/ with the venv active. Same network and batch size as gan20b, which used 1.9 GB:
+
+  python scripts/train_gan.py --name sketch20 --sketch 0.7 --init runs/gan20b/last.pt --epochs 20
+
+- gan20b took about 78 s per epoch, so 20 epochs was about 26 minutes. Sketch inputs are slower to make, so expect longer.
+- Then: python scripts/export_onnx.py --ckpt runs/sketch20/last.pt
+- This model is trained on raw sketches, so worker.ts should pass it the sketch itself, not the softened version from prepare.ts.

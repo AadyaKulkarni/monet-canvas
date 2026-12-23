@@ -18,10 +18,10 @@ It is done when:
 | 0. Site, deploy, CI | Done |
 | 1. Data | Done. Training set licence is unknown |
 | 2. First model | Done, but weak: it adds texture, not brushstrokes |
-| 3. Model and brushwork in the browser | Built and tested on a desktop browser without a GPU. Needs testing on real devices |
-| 4. Evaluation | Not started |
+| 3. Model and brushwork in the browser | Live. Needs timings from real devices |
+| 4. Evaluation | KID measured, blind-test page built. Needs people's sketches and votes |
 | 5. Better model | Training code ready. Waiting for the blind test, then a GPU run |
-| 6. Monet cursor extension | Not started |
+| 6. Monet cursor extension | Built and tested in Chromium. Needs trying in everyday Chrome |
 
 ## What is left, in order
 
@@ -35,8 +35,8 @@ Done when: a friend can open the link on their phone and make a painting without
 
 ### 4. Evaluation
 - [ ] Collect about 20 real sketches from different people.
-- [ ] Blind test: show pairs (model only, brushwork only, both) and ask which looks more like Monet. The brushwork-only version shows whether the model earns its 6.8 MB.
-- [ ] KID on the 60 test images. Prefer it to FID, which is unreliable on so few images.
+- [ ] Blind test (page built, waiting for sketches and votes): show pairs (model only, brushwork only, both) and ask which looks more like Monet. The brushwork-only version shows whether the model earns its 6.8 MB.
+- [x] KID on the 60 test images. Prefer it to FID, which is unreliable on so few images.
 - [ ] Table of model and brushwork times by device.
 
 Done when: NOTES.md has one table of results, good or bad.
@@ -47,9 +47,9 @@ Done when: NOTES.md has one table of results, good or bad.
 - [ ] Compare with gan20b on the same 20 sketches. Ship it only if people prefer it.
 
 ### 6. Monet cursor extension
-- [ ] Chrome extension that lays a transparent canvas over the current page and reuses src/engine.
-- [ ] Start with brushwork only. Add the model if speed allows.
-- [ ] Write up cursor versus canvas: speed, ease of use, which one people prefer.
+- [x] Chrome extension that lays a transparent canvas over the current page and reuses src/engine.
+- [x] Start with brushwork only. Add the model if speed allows.
+- [x] Write up cursor versus canvas: speed, ease of use, which one people prefer.
 
 ## Risks
 

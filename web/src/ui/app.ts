@@ -1,19 +1,9 @@
 import type { Renderer } from '../engine/renderer';
 import { DrawingCanvas } from './drawing-canvas';
+import { PALETTE } from './palette';
 import { EXAMPLES, loadExample } from './examples';
 
-const PALETTE = [
-  { name: 'Sky blue', color: '#8fb8de' },
-  { name: 'Water', color: '#4f8fa3' },
-  { name: 'Lily green', color: '#6a9a5b' },
-  { name: 'Deep green', color: '#3d6b45' },
-  { name: 'Pink', color: '#e3a0b8' },
-  { name: 'Lilac', color: '#a99ad1' },
-  { name: 'Yellow', color: '#e8d27a' },
-  { name: 'Orange', color: '#e09a5a' },
-  { name: 'Poppy red', color: '#c8452f' },
-  { name: 'Eraser (white)', color: '#ffffff' },
-];
+const ERASER = { name: 'Eraser (white)', color: '#ffffff' };
 
 export async function mountApp(root: HTMLElement, renderer: Renderer): Promise<void> {
   root.innerHTML = `
@@ -61,7 +51,7 @@ export async function mountApp(root: HTMLElement, renderer: Renderer): Promise<v
       s.setAttribute('aria-pressed', String(s === el));
     });
   };
-  PALETTE.forEach((p, i) => {
+  [...PALETTE, ERASER].forEach((p, i) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'swatch';

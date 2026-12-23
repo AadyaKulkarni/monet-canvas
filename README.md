@@ -1,5 +1,7 @@
 # Monet Canvas
 
+**Try it:** https://monet-canvas.aadyakulkarni.workers.dev
+
 A real-time, in-browser painting tool that turns rough color sketches into Monet-style paintings. The model runs entirely on your device, so there's no server and nothing is uploaded.
 
 ![A rough sketch of a poppy field next to the painting made from it](docs/screenshot.png)

@@ -80,6 +80,8 @@ def main():
     p.add_argument("--adv", type=float, default=1.0)
     p.add_argument("--l1", type=float, default=50.0)
     p.add_argument("--perc", type=float, default=1.0)
+    p.add_argument("--sketch", type=float, default=0.0, help="share of sketch-like inputs, 0 to 1")
+    p.add_argument("--init", type=Path, help="start from this checkpoint")
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--sample_every", type=int, default=5)
     a = p.parse_args()
@@ -88,14 +90,16 @@ def main():
     run = ML / "runs" / a.name
     (run / "samples").mkdir(parents=True, exist_ok=True)
 
-    dl = DataLoader(BlobMonet("train"), batch_size=a.bs, shuffle=True,
+    dl = DataLoader(BlobMonet("train", a.sketch), batch_size=a.bs, shuffle=True,
                     num_workers=a.workers, persistent_workers=a.workers > 0)
-    val_dl = DataLoader(BlobMonet("val"), batch_size=10, num_workers=0)
-    probe_ds = BlobMonet("val")
+    val_dl = DataLoader(BlobMonet("val", a.sketch), batch_size=10, num_workers=0)
+    probe_ds = BlobMonet("val", a.sketch)
     px, py = next(iter(DataLoader(probe_ds, batch_size=8)))
     px, py = px.to(dev), py.to(dev)
 
     G, D, P = UNet().to(dev), PatchD().to(dev), Perceptual().to(dev)
+    if a.init:
+        G.load_state_dict(torch.load(a.init, map_location=dev, weights_only=True))
     oG = torch.optim.Adam(G.parameters(), a.lr, betas=(0.5, 0.999))
     oD = torch.optim.Adam(D.parameters(), a.lr_d, betas=(0.5, 0.999))
 

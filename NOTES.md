@@ -60,6 +60,18 @@ Learned part: the U-Net (colour and light). Coded part: the brushwork.
 4. Send people /test.html. With 20 sketches it is 60 pairs. Until then it uses the three built-in examples, 9 pairs.
 5. Put the votes files in one folder and run: python scripts/votes.py that-folder
 
+## Phase 5: better model (prepared, not trained)
+- Only train this if the Phase 4 blind test shows that "both" does not beat "brushwork only".
+- ml/scripts/sketchify.py makes inputs like real sketches: flat colours, hard edges, round strokes, white paper. Preview: python scripts/sketchify.py
+- Checked on a CPU with the 60 test images: loading is repeatable and the loss falls over a few steps from gan20b. No full training run has been done.
+- Command, from ml/ with the venv active. Same network and batch size as gan20b, which used 1.9 GB:
+
+  python scripts/train_gan.py --name sketch20 --sketch 0.7 --init runs/gan20b/last.pt --epochs 20
+
+- gan20b took about 78 s per epoch, so 20 epochs was about 26 minutes. Sketch inputs are slower to make, so expect longer.
+- Then: python scripts/export_onnx.py --ckpt runs/sketch20/last.pt
+- This model is trained on raw sketches, so worker.ts should pass it the sketch itself, not the softened version from prepare.ts.
+
 ## Phase 6: Monet cursor
 - Chrome extension, Manifest V3, in extension/. Reuses paintStrokes() on a transparent patch around each mark. Brushwork only. Permissions: activeTab and scripting.
 - Adding this did not change the website's paintings: two examples were compared pixel by pixel before and after.

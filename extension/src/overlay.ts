@@ -1,6 +1,5 @@
 import { paintStrokes } from '../../web/src/engine/strokes';
 import { PALETTE } from '../../web/src/ui/palette';
-import { signed } from '../../web/src/ui/signature';
 
 type Point = { x: number; y: number };
 const PAPER = [236, 228, 208];
@@ -126,7 +125,7 @@ export class Overlay {
   }
 
   private save(): void {
-    signed(this.painting).toBlob((blob) => {
+    this.painting.toBlob((blob) => {
       if (!blob) return;
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);

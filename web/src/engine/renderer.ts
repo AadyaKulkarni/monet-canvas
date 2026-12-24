@@ -1,5 +1,5 @@
 export type Ready = { backend: 'webgpu' | 'wasm' | null; error?: string };
-export type Rendered = { image: ImageBitmap | null; modelMs: number; strokeMs: number };
+export type Rendered = { image: ImageBitmap | null; modelMs: number; strokeMs: number; totalMs?: number };
 
 /** What to show. The site uses `both`; the others exist for the evaluation. */
 export type Mode = 'both' | 'model' | 'brushwork';

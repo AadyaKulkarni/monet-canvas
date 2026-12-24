@@ -111,7 +111,7 @@ export async function mountApp(root: HTMLElement, renderer: Renderer): Promise<v
         if (out.image) {
           outCtx.drawImage(out.image, 0, 0, outCanvas.width, outCanvas.height);
           out.image.close();
-          status.textContent = `${engine} · model ${out.modelMs.toFixed(0)} ms · brushwork ${out.strokeMs.toFixed(0)} ms`;
+          status.textContent = `${engine} · model ${out.modelMs.toFixed(0)} ms · brushwork ${out.strokeMs.toFixed(0)} ms · total ${(out.totalMs ?? 0).toFixed(0)} ms`;
         } else {
           showBlank();
         }

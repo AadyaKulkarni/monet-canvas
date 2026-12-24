@@ -197,7 +197,8 @@ function settle(paint: Paint, d: Uint8ClampedArray): void {
  * one by one with canvas lines looks the same, but is several times slower.
  */
 function dab(
-  paint: Paint, S: number, path: number[], scale: number, width: number, bristles: number, alpha: number,
+  paint: Paint, S: number, first: number, rows: number,
+  path: ArrayLike<number>, scale: number, width: number, bristles: number, alpha: number,
 ): void {
   const w = width * scale;
   const { rgb, open } = paint;
@@ -216,8 +217,8 @@ function dab(
     const to = p === last ? len + reach : len + 1;
 
     const padY = Math.abs(ux) * side + Math.abs(uy) * reach + 1;
-    const top = Math.max(0, Math.floor(Math.min(y0, y1) - padY));
-    const bottom = Math.min(S - 1, Math.ceil(Math.max(y0, y1) + padY));
+    const top = Math.max(first, Math.floor(Math.min(y0, y1) - padY));
+    const bottom = Math.min(first + rows - 1, Math.ceil(Math.max(y0, y1) + padY));
     for (let y = top; y <= bottom; y++) {
       const ry = y + 0.5 - y0;
       // Work out which part of this row is inside the dab, and visit only that.
@@ -236,7 +237,7 @@ function dab(
       const right = Math.min(S - 1, Math.floor(hi + x0 - 0.5));
       const along0 = (0.5 - x0) * ux + ry * uy;
       const off0 = ry * ux - (0.5 - x0) * uy;
-      for (let i = y * S + left, x = left; x <= right; x++, i++) {
+      for (let i = (y - first) * S + left, x = left; x <= right; x++, i++) {
         const shows = open[i];
         if (shows < 0.02) continue; // already covered
         const along = along0 + x * ux;
@@ -287,6 +288,25 @@ export type Patch = {
  * layout, smaller and with less detail.
  */
 export function paintStrokes(ctx: Ctx, guide: Float32Array, n: number, draft: boolean, patch?: Patch): void {
+  const { image, strokes, scale } = planStrokes(ctx, guide, n, draft, patch);
+  paintRows(strokes, image.data, image.width, 0, scale);
+  ctx.putImageData(image, 0, 0);
+}
+
+export type Plan = {
+  /** The underpainting, at the size of the canvas. */
+  image: ImageData;
+  /** Every stroke from the top layer down: points, width, bristles, alpha, bristle colours, path. */
+  strokes: Float64Array;
+  /** Canvas pixels per layout unit. */
+  scale: number;
+};
+
+/**
+ * Decide where every stroke goes, without painting any. Painting is the slow part, and
+ * `paintRows` can do it for separate bands of the picture at the same time.
+ */
+export function planStrokes(ctx: Ctx, guide: Float32Array, n: number, draft: boolean, patch?: Patch): Plan {
   const S = patch ? patch.size : 768;
   const px = ctx.canvas.width;
   ctx.setTransform(px / S, 0, 0, px / S, 0, 0);
@@ -299,8 +319,8 @@ export function paintStrokes(ctx: Ctx, guide: Float32Array, n: number, draft: bo
   ctx.globalAlpha = 1;
   underpaint(ctx, guide, n, S, patch?.mask);
   const image = ctx.getImageData(0, 0, px, px);
-  const pixels = image.data;
-  const paint = freshPaint(px * px);
+  let list = new Float64Array(1 << 18);
+  let used = 0;
 
   // Painted from the top layer down, so paint that would end up hidden can be skipped.
   // Each stroke is seeded by its own position, so the order does not change the strokes.
@@ -366,12 +386,22 @@ export function paintStrokes(ctx: Ctx, guide: Float32Array, n: number, draft: bo
         tint[k * 3 + 1] = clamp(gr + v);
         tint[k * 3 + 2] = clamp(b + v);
       }
-      dab(paint, px, path, px / S, w, bristles, l === 0 || layer.detail ? 1 : 0.88);
+      const size = 4 + bristles * 3 + path.length;
+      if (used + size > list.length) {
+        const more = new Float64Array(list.length * 2);
+        more.set(list);
+        list = more;
+      }
+      list[used++] = path.length;
+      list[used++] = w;
+      list[used++] = bristles;
+      list[used++] = l === 0 || layer.detail ? 1 : 0.88;
+      for (let k = 0; k < bristles * 3; k++) list[used++] = tint[k];
+      list.set(path, used);
+      used += path.length;
     }
   }
-  settle(paint, pixels);
-  relief(pixels, px);
-  ctx.putImageData(image, 0, 0);
+  return { image, strokes: list.subarray(0, used), scale: px / S };
 
   function differs(i: number, j: number): boolean {
     let d = 0;
@@ -407,6 +437,24 @@ export function paintStrokes(ctx: Ctx, guide: Float32Array, n: number, draft: bo
   }
 }
 
+/**
+ * Paint the planned strokes onto `pixels`: full-width rows of the picture, starting at row
+ * `first`. The top row of a band only lights correctly when the row above comes with it.
+ */
+export function paintRows(strokes: Float64Array, pixels: Uint8ClampedArray, width: number, first: number, scale: number): void {
+  const rows = pixels.length / 4 / width;
+  const paint = freshPaint(width * rows);
+  for (let at = 0; at < strokes.length; ) {
+    const points = strokes[at], w = strokes[at + 1], bristles = strokes[at + 2], alpha = strokes[at + 3];
+    at += 4;
+    for (let k = 0; k < bristles * 3; k++) tint[k] = strokes[at++];
+    dab(paint, width, first, rows, strokes.subarray(at, at + points), scale, w, bristles, alpha);
+    at += points;
+  }
+  settle(paint, pixels);
+  relief(pixels, width, first);
+}
+
 /** A plain layer of the picture's own colours, so no bare canvas shows between strokes. */
 function underpaint(ctx: Ctx, guide: Float32Array, n: number, S: number, mask?: Uint8Array): void {
   const image = new ImageData(n, n);
@@ -420,16 +468,18 @@ function underpaint(ctx: Ctx, guide: Float32Array, n: number, S: number, mask?: 
 }
 
 /** Light the ridges between strokes from the top left, so the paint looks thick. */
-function relief(d: Uint8ClampedArray, S: number): void {
-  const lum = new Float32Array(S * S);
-  for (let i = 0, j = 0; i < S * S; i++, j += 4) lum[i] = d[j] * 0.3 + d[j + 1] * 0.59 + d[j + 2] * 0.11;
-  for (let y = 1; y < S - 1; y++) {
+function relief(d: Uint8ClampedArray, S: number, first: number): void {
+  const rows = d.length / 4 / S;
+  const lum = new Float32Array(S * rows);
+  for (let i = 0, j = 0; i < S * rows; i++, j += 4) lum[i] = d[j] * 0.3 + d[j + 1] * 0.59 + d[j + 2] * 0.11;
+  // The picture is square: its first and last rows and columns are left alone.
+  for (let y = 1; y < Math.min(rows, S - 1 - first); y++) {
     for (let x = 1; x < S - 1; x++) {
       const i = y * S + x;
       const j = i * 4;
       if (d[j + 3] === 0) continue;
       const slope = lum[i] * 2 - lum[i - S - 1] - lum[i - 1];
-      const weave = ((x >> 1) + (y >> 1)) % 2 ? 1.2 : -1.2;
+      const weave = ((x >> 1) + ((y + first) >> 1)) % 2 ? 1.2 : -1.2;
       const e = Math.max(-13, Math.min(13, slope * 0.26)) + weave;
       d[j] += e;
       d[j + 1] += e;

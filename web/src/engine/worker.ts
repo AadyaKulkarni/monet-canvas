@@ -1,7 +1,7 @@
 // Runs the model and the brushwork off the main thread, so drawing stays smooth.
 import { MonetModel } from './model';
 import { half, makeGuide, prepareSketch } from './prepare';
-import { paintStrokes } from './strokes';
+import { paintInParallel } from './parallel';
 
 const post = (message: unknown, transfer: Transferable[] = []) =>
   (self as unknown as { postMessage(m: unknown, t: Transferable[]): void }).postMessage(message, transfer);
@@ -24,6 +24,7 @@ self.onmessage = async (e: MessageEvent) => {
     return;
   }
   try {
+    const started = performance.now();
     const sketch = prepareSketch(half(msg.image as ImageData));
     if (!sketch) {
       post({ type: 'rendered', image: null });
@@ -34,10 +35,10 @@ self.onmessage = async (e: MessageEvent) => {
     const t1 = performance.now();
     const ctx = msg.draft ? quick : full;
     if (msg.mode === 'model') showPlain(ctx, colours, msg.image.width / 2);
-    else paintStrokes(ctx, makeGuide(msg.image, sketch, colours), msg.image.width, msg.draft);
+    else await paintInParallel(ctx, makeGuide(msg.image, sketch, colours), msg.image.width, msg.draft);
     const t2 = performance.now();
     const image = ctx.canvas.transferToImageBitmap();
-    post({ type: 'rendered', image, modelMs: t1 - t0, strokeMs: t2 - t1 }, [image]);
+    post({ type: 'rendered', image, modelMs: t1 - t0, strokeMs: t2 - t1, totalMs: performance.now() - started }, [image]);
   } catch (err) {
     post({ type: 'failed', error: String(err) });
   }

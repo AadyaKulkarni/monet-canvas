@@ -42,7 +42,7 @@ Learned part: the U-Net (colour and light). Coded part: the brushwork.
 | KID, 60 test images, lower is better | 0.149 ± 0.009 | 0.179 ± 0.012 | 0.187 ± 0.010 | 0.194 ± 0.010 |
 | KID before strokes were softened | same | same | 0.227 ± 0.012 | 0.231 ± 0.013 |
 | Blind-test votes | not used | waiting | waiting | waiting |
-| Laptop time per full painting | | waiting | waiting | waiting |
+| Laptop time per full painting (WebGPU, before the speedup below) | | 54 ms | 1263 ms | 54 + 1263 ms |
 | Phone time per full painting | | waiting | waiting | waiting |
 
 - KID (ml/scripts/kid.py) compares paintings made from blobbed test paintings with the originals, at 256 px. 100 subsets of 30.
@@ -78,3 +78,10 @@ Learned part: the U-Net (colour and light). Coded part: the brushwork.
 - Tested in Chromium on a page with a strict content security policy and styles meant to break the overlay: paint, save, turn off, use the page, turn on again, clear.
 - Stress test: 180 random marks. It first found stray black strokes, caused by a rounding error in the flow field that also affected the website. After the fix, 0 opaque black pixels.
 - Not tested: a real click on the toolbar icon with only the two real permissions. The test sent that click from code and used an extra localhost permission. Also not tested: high-density screens, touch.
+
+## Faster brushwork
+- First laptop timing (Windows, WebGPU): model 54 ms, brushwork 1263 ms. Over the 0.5 s goal.
+- Cause: about 69,000 thin lines drawn one by one through the browser's canvas.
+- Fix: each dab is now painted straight into the pixels in one pass, from the top layer down, skipping pixels that are already covered.
+- Same test, 2-core machine without a GPU: about 770-870 ms before, about 260-300 ms after. Paintings look the same by eye.
+- To do: time it again on the laptop.

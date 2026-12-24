@@ -3,6 +3,7 @@ import '../style.css'
 import './test.css'
 import { MonetRenderer, type Mode } from '../engine/renderer'
 import { mountApp } from '../ui/app'
+import { ICONS } from '../ui/icons'
 import { DrawingCanvas } from '../ui/drawing-canvas'
 import { EXAMPLES, loadExample } from '../ui/examples'
 
@@ -124,13 +125,15 @@ async function blindTest(): Promise<void> {
 
 async function collect(): Promise<void> {
   await mountApp(root, new MonetRenderer())
+  root.querySelector('.studio')!.classList.add('collecting')
   root.querySelector('h1')!.textContent = 'Draw a sketch for the test'
   root.querySelector('.tag')!.textContent =
     'Draw anything you like in about two minutes, then press Save sketch and send the file to whoever asked you.'
   root.querySelector('#examples')!.remove() // everyone should draw their own
   const button = document.createElement('button')
   button.type = 'button'
-  button.textContent = 'Save sketch'
+  button.className = 'tool'
+  button.innerHTML = `${ICONS.save}<span>Save sketch</span>`
   button.onclick = () =>
     root.querySelector<HTMLCanvasElement>('.draw-canvas')!.toBlob((b) => b && download(`sketch-${Date.now()}.png`, b))
   root.querySelector('#save')!.replaceWith(button)

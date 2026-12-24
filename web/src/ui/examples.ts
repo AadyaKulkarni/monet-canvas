@@ -1,6 +1,7 @@
 import type { DrawingCanvas } from './drawing-canvas';
+import { willowPond } from './pond';
 
-type Stroke = [color: string, size: number, ...points: number[]];
+export type Stroke = [color: string, size: number, ...points: number[]];
 
 const rows = (color: string, size: number, ys: number[]): Stroke[] => ys.map((y) => [color, size, 0, y, 256, y + 4]);
 const pads = [[40, 66], [172, 52], [104, 112], [214, 136], [52, 178], [150, 196], [226, 226]];
@@ -52,6 +53,18 @@ export const EXAMPLES: { name: string; strokes: Stroke[] }[] = [
   },
 ];
 
-export function loadExample(drawing: DrawingCanvas, index: number): void {
-  drawing.replace(EXAMPLES[index].strokes.map(([color, size, ...points]) => ({ color, size: size * 2, points: points.map((p) => p * 2) })));
+export function loadStrokes(drawing: DrawingCanvas, strokes: Stroke[]): void {
+  drawing.replace(strokes.map(([color, size, ...points]) => ({ color, size: size * 2, points: points.map((p) => p * 2) })));
 }
+
+export function loadExample(drawing: DrawingCanvas, index: number): void {
+  loadStrokes(drawing, EXAMPLES[index].strokes);
+}
+
+/** What the site offers. The blind test keeps to EXAMPLES, so its pairs stay the same. */
+export const GALLERY: { name: string; title: string; strokes: () => Stroke[] }[] = [
+  { name: 'Willow pond', title: 'Willows and water lilies', strokes: willowPond },
+  { name: 'Water lilies', title: 'Water lilies', strokes: () => EXAMPLES[0].strokes },
+  { name: 'Harbour sunrise', title: 'Harbour at sunrise', strokes: () => EXAMPLES[1].strokes },
+  { name: 'Poppy field', title: 'Poppy field', strokes: () => EXAMPLES[2].strokes },
+];

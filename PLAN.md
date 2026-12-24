@@ -28,7 +28,7 @@ It is done when:
 ### 3. Finish and launch
 - [x] Merge the Phase 3 pull request, which deploys the site.
 - [ ] Try it on your laptop with WebGPU and on a phone. Record the timings from the status line in NOTES.md.
-- [ ] If the full picture takes over 0.5 s on your laptop, speed up strokes.ts.
+- [x] If the full picture takes over 0.5 s on your laptop, speed up strokes.ts.
 - [x] Add the live link to the README.
 
 Done when: a friend can open the link on their phone and make a painting without help.

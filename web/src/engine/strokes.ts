@@ -53,7 +53,8 @@ function flowField(guide: Float32Array, n: number) {
     for (let x = 0; x < n; x++) {
       const i = y * n + x;
       const xx = t[i * 3], yy = t[i * 3 + 1], xy = t[i * 3 + 2];
-      const strength = Math.min(1, Math.sqrt(xx + yy) / 9);
+      // Rounding in blur() can leave a tiny negative number, and its root would paint a black stroke.
+      const strength = Math.min(1, Math.sqrt(Math.max(0, xx + yy)) / 9);
       let a = 0.5 * Math.atan2(2 * xy, xx - yy) + Math.PI / 2; // along the edge
       if (Math.cos(a) < 0) a += Math.PI;
       const calm = 0.28 * Math.sin(x * 0.0225 + Math.sin(y * 0.03) * 1.7) + 0.12 * Math.sin(y * 0.055);
@@ -134,8 +135,7 @@ export function paintStrokes(ctx: Ctx, guide: Float32Array, n: number, draft: bo
     Math.min(n - 1, Math.max(0, Math.floor(y / scale))) * n + Math.min(n - 1, Math.max(0, Math.floor(x / scale)));
 
   ctx.globalAlpha = 1;
-  ctx.fillStyle = '#d9cfb8';
-  ctx.fillRect(0, 0, S, S);
+  underpaint(ctx, guide, n, S);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
@@ -168,8 +168,10 @@ export function paintStrokes(ctx: Ctx, guide: Float32Array, n: number, draft: bo
       const blue = Math.max(0, Math.min(1, (b - r) / 60));
 
       // Broken colour: vary lightness, then lean warm in light and violet-blue in shadow.
-      const light = (rnd() - 0.5) * 2 * layer.jitter;
-      const warm = (rnd() - 0.5) * 2 * layer.jitter;
+      // Calm areas such as skies stay soft. Strokes stand out around shapes and in foliage.
+      const bold = Math.min(1, 0.42 + edge[g] * 0.6 + green * 0.35 + (layer.detail ? 0.6 : 0));
+      const light = (rnd() - 0.5) * 2 * layer.jitter * bold;
+      const warm = (rnd() - 0.5) * 2 * layer.jitter * (0.4 + bold * 0.6);
       const lum = r * 0.3 + gr * 0.59 + b * 0.11;
       r += light + warm * 0.8;
       gr += light + warm * 0.15;
@@ -183,7 +185,7 @@ export function paintStrokes(ctx: Ctx, guide: Float32Array, n: number, draft: bo
       }
       if (l > 0 && !layer.detail && rnd() < 0.16) {
         const accent = lum > 150 ? [250, 226, 190] : lum > 95 ? [176, 164, 206] : [70, 78, 128];
-        const m = 0.22 + rnd() * 0.2;
+        const m = (0.22 + rnd() * 0.2) * bold;
         r += (accent[0] - r) * m;
         gr += (accent[1] - gr) * m;
         b += (accent[2] - b) * m;
@@ -202,7 +204,7 @@ export function paintStrokes(ctx: Ctx, guide: Float32Array, n: number, draft: bo
       ctx.globalAlpha = l === 0 || layer.detail ? 1 : 0.88;
       for (let k = 0; k < bristles; k++) {
         const off = (k / (bristles - 1) - 0.5) * w * 0.8;
-        const v = (rnd() - 0.5) * 20;
+        const v = (rnd() - 0.5) * 20 * bold;
         ctx.strokeStyle = `rgb(${clamp(r + v) | 0},${clamp(gr + v) | 0},${clamp(b + v) | 0})`;
         ctx.beginPath();
         for (let p = 0; p < path.length; p += 2) {
@@ -253,6 +255,18 @@ export function paintStrokes(ctx: Ctx, guide: Float32Array, n: number, draft: bo
   }
 }
 
+/** A plain layer of the picture's own colours, so no bare canvas shows between strokes. */
+function underpaint(ctx: Ctx, guide: Float32Array, n: number, S: number): void {
+  const image = new ImageData(n, n);
+  for (let i = 0; i < n * n; i++) {
+    for (let k = 0; k < 3; k++) image.data[i * 4 + k] = guide[i * 3 + k];
+    image.data[i * 4 + 3] = 255;
+  }
+  const small = new OffscreenCanvas(n, n);
+  small.getContext('2d')!.putImageData(image, 0, 0);
+  ctx.drawImage(small, 0, 0, S, S);
+}
+
 /** Light the ridges between strokes from the top left, so the paint looks thick. */
 function relief(ctx: Ctx, S: number): void {
   const img = ctx.getImageData(0, 0, S, S);
@@ -264,7 +278,7 @@ function relief(ctx: Ctx, S: number): void {
       const i = y * S + x;
       const slope = lum[i] * 2 - lum[i - S - 1] - lum[i - 1];
       const weave = ((x >> 1) + (y >> 1)) % 2 ? 1.2 : -1.2;
-      const e = Math.max(-13, Math.min(13, slope * 0.3)) + weave;
+      const e = Math.max(-13, Math.min(13, slope * 0.26)) + weave;
       d[i * 4] += e;
       d[i * 4 + 1] += e;
       d[i * 4 + 2] += e;

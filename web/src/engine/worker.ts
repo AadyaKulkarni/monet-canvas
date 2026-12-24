@@ -30,11 +30,11 @@ self.onmessage = async (e: MessageEvent) => {
       return;
     }
     const t0 = performance.now();
-    const colours = model ? await model.run(sketch) : sketch;
+    const colours = model && msg.mode !== 'brushwork' ? await model.run(sketch) : sketch;
     const t1 = performance.now();
-    const guide = makeGuide(msg.image, sketch, colours);
     const ctx = msg.draft ? quick : full;
-    paintStrokes(ctx, guide, msg.image.width, msg.draft);
+    if (msg.mode === 'model') showPlain(ctx, colours, msg.image.width / 2);
+    else paintStrokes(ctx, makeGuide(msg.image, sketch, colours), msg.image.width, msg.draft);
     const t2 = performance.now();
     const image = ctx.canvas.transferToImageBitmap();
     post({ type: 'rendered', image, modelMs: t1 - t0, strokeMs: t2 - t1 }, [image]);
@@ -42,3 +42,17 @@ self.onmessage = async (e: MessageEvent) => {
     post({ type: 'failed', error: String(err) });
   }
 };
+
+/** The model's own output with no brushwork, enlarged to the size of the painting. */
+function showPlain(ctx: OffscreenCanvasRenderingContext2D, rgb: Float32Array, n: number): void {
+  const image = new ImageData(n, n);
+  for (let i = 0; i < n * n; i++) {
+    for (let k = 0; k < 3; k++) image.data[i * 4 + k] = rgb[i * 3 + k];
+    image.data[i * 4 + 3] = 255;
+  }
+  const small = new OffscreenCanvas(n, n);
+  small.getContext('2d')!.putImageData(image, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.drawImage(small, 0, 0, ctx.canvas.width, ctx.canvas.height);
+}

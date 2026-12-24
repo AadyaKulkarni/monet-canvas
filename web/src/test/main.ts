@@ -130,6 +130,8 @@ async function collect(): Promise<void> {
   root.querySelector('.tag')!.textContent =
     'Draw anything you like in about two minutes, then press Save sketch and send the file to whoever asked you.'
   root.querySelector('#examples')!.remove() // everyone should draw their own
+  // ...by hand, with the model on: no photos, no gallery.
+  for (const id of ['open', 'keep', 'paintings', 'model']) root.querySelector('#' + id)!.remove()
   const button = document.createElement('button')
   button.type = 'button'
   button.className = 'tool'

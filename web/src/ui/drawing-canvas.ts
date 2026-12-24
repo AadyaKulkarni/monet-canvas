@@ -1,13 +1,21 @@
 type Point = { x: number; y: number };
 
+export type Tool = 'brush' | 'line' | 'rect' | 'ellipse' | 'fill' | 'pick';
+
 export class DrawingCanvas {
   readonly canvas: HTMLCanvasElement;
   color = '#4f8fa3';
   size = 16;
+  tool: Tool = 'brush';
   onChange: () => void = () => {};
+  /** Called with the colour under the pointer when the tool is `pick`. */
+  onPick: (colour: string) => void = () => {};
 
   private ctx: CanvasRenderingContext2D;
   private undoStack: ImageData[] = [];
+  private redoStack: ImageData[] = [];
+  private before: ImageData | null = null; // the sketch as it was when a shape was started
+  private start: Point | null = null;
   private drawing = false;
   private last: Point | null = null;
 
@@ -39,8 +47,33 @@ export class DrawingCanvas {
 
   undo(): void {
     const prev = this.undoStack.pop();
-    if (!prev) return;
+    if (!prev || this.drawing) return;
+    this.redoStack.push(this.getImageData());
     this.ctx.putImageData(prev, 0, 0);
+    this.onChange();
+  }
+
+  redo(): void {
+    const next = this.redoStack.pop();
+    if (!next || this.drawing) return;
+    this.undoStack.push(this.getImageData());
+    this.ctx.putImageData(next, 0, 0);
+    this.onChange();
+  }
+
+  /** Put a picture on the paper, cropped to a square. Can be undone. */
+  load(image: CanvasImageSource, width: number, height: number): void {
+    this.pushUndo();
+    this.fillWhite();
+    const side = Math.min(width, height);
+    this.ctx.drawImage(image, (width - side) / 2, (height - side) / 2, side, side, 0, 0, this.canvas.width, this.canvas.height);
+    // Pure white means bare paper to the painter, so a picture's whites become very nearly white.
+    const data = this.getImageData();
+    const d = data.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] > 250 && d[i + 1] > 250 && d[i + 2] > 250) d[i + 2] = 250;
+    }
+    this.ctx.putImageData(data, 0, 0);
     this.onChange();
   }
 
@@ -77,6 +110,7 @@ export class DrawingCanvas {
   }
 
   private pushUndo(): void {
+    this.redoStack = [];
     this.undoStack.push(this.getImageData());
     if (this.undoStack.length > 30) this.undoStack.shift();
   }
@@ -92,11 +126,23 @@ export class DrawingCanvas {
 
   private onDown(e: PointerEvent): void {
     if (e.button !== 0 || !e.isPrimary) return;
+    const p = this.pos(e);
+    if (this.tool === 'pick') {
+      const [r, g, b] = this.ctx.getImageData(clamp(p.x, this.canvas.width), clamp(p.y, this.canvas.height), 1, 1).data;
+      this.onPick('#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join(''));
+      return;
+    }
+    if (this.tool === 'fill') {
+      this.pushUndo();
+      this.flood(clamp(p.x, this.canvas.width), clamp(p.y, this.canvas.height));
+      this.onChange();
+      return;
+    }
     this.canvas.setPointerCapture(e.pointerId);
     this.pushUndo();
     this.drawing = true;
-    const p = this.pos(e);
-    this.last = p;
+    this.last = this.start = p;
+    this.before = this.tool === 'brush' ? null : this.undoStack[this.undoStack.length - 1];
     this.ctx.fillStyle = this.color;
     this.ctx.beginPath();
     this.ctx.arc(p.x, p.y, this.size / 2, 0, Math.PI * 2);
@@ -108,10 +154,26 @@ export class DrawingCanvas {
     if (!this.drawing || !this.last) return;
     const p = this.pos(e);
     this.setStroke(this.color, this.size);
-    this.ctx.beginPath();
-    this.ctx.moveTo(this.last.x, this.last.y);
-    this.ctx.lineTo(p.x, p.y);
-    this.ctx.stroke();
+    if (this.before && this.start) {
+      // A shape is redrawn from the start point each time the pointer moves.
+      this.ctx.putImageData(this.before, 0, 0);
+      const a = this.start;
+      this.ctx.beginPath();
+      if (this.tool === 'line') {
+        this.ctx.moveTo(a.x, a.y);
+        this.ctx.lineTo(p.x, p.y);
+      } else if (this.tool === 'rect') {
+        this.ctx.rect(Math.min(a.x, p.x), Math.min(a.y, p.y), Math.abs(p.x - a.x), Math.abs(p.y - a.y));
+      } else {
+        this.ctx.ellipse((a.x + p.x) / 2, (a.y + p.y) / 2, Math.abs(p.x - a.x) / 2, Math.abs(p.y - a.y) / 2, 0, 0, Math.PI * 2);
+      }
+      this.ctx.stroke();
+    } else {
+      this.ctx.beginPath();
+      this.ctx.moveTo(this.last.x, this.last.y);
+      this.ctx.lineTo(p.x, p.y);
+      this.ctx.stroke();
+    }
     this.last = p;
     this.onChange();
   }
@@ -119,7 +181,43 @@ export class DrawingCanvas {
   private onUp(): void {
     if (!this.drawing) return;
     this.drawing = false;
-    this.last = null;
+    this.last = this.start = this.before = null;
     this.onChange();
   }
+
+  // Fill the patch of like colour around (x, y), then one pixel more to cover soft edges.
+  private flood(x: number, y: number): void {
+    const { width: w, height: h } = this.canvas;
+    const data = this.getImageData();
+    const d = data.data;
+    const at = (y * w + x) * 4;
+    const from = [d[at], d[at + 1], d[at + 2]];
+    const to = [1, 3, 5].map((i) => parseInt(this.color.slice(i, i + 2), 16));
+    const like = (i: number) =>
+      Math.abs(d[i * 4] - from[0]) + Math.abs(d[i * 4 + 1] - from[1]) + Math.abs(d[i * 4 + 2] - from[2]) <= 48;
+    const inside = new Uint8Array(w * h);
+    const stack = [y * w + x];
+    inside[stack[0]] = 1;
+    while (stack.length) {
+      const i = stack.pop()!;
+      const col = i % w;
+      for (const n of [col > 0 ? i - 1 : -1, col < w - 1 ? i + 1 : -1, i - w, i + w]) {
+        if (n >= 0 && n < w * h && !inside[n] && like(n)) {
+          inside[n] = 1;
+          stack.push(n);
+        }
+      }
+    }
+    for (let i = 0; i < w * h; i++) {
+      const col = i % w;
+      if (inside[i] || (col > 0 && inside[i - 1]) || (col < w - 1 && inside[i + 1]) || inside[i - w] || inside[i + w]) {
+        d[i * 4] = to[0];
+        d[i * 4 + 1] = to[1];
+        d[i * 4 + 2] = to[2];
+      }
+    }
+    this.ctx.putImageData(data, 0, 0);
+  }
 }
+
+const clamp = (v: number, size: number) => Math.max(0, Math.min(size - 1, Math.floor(v)));

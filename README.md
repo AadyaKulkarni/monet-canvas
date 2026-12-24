@@ -4,7 +4,18 @@
 
 A real-time, in-browser painting tool that turns rough color sketches into Monet-style paintings. The model runs entirely on your device, so there's no server and nothing is uploaded.
 
-![Flowers being sketched on the left, and turning into a painting on the right](docs/demo.gif)
+![A water garden being sketched on the left, and turning into a painting on the right](docs/demo.gif)
+
+![The studio: tools on the left, two framed canvases, and paints along a wooden tray](docs/studio.png)
+
+## What you can do
+
+- Draw with a brush, lines, boxes and ovals, fill areas, and pick colours from your sketch.
+- Use 24 paints, or combine them in the mixing well and keep your own mixes.
+- Open a photo or picture and have it painted.
+- Keep paintings in "My paintings", stored in your browser, and edit them later. There are no accounts.
+- Save as a square, 4:5, 9:16, 16:9 or 3:2 picture, on a mat or filling the frame.
+- Switch the colour model off to see the brushwork alone.
 
 **Status:** the canvas and the browser extension both work. The human blind test is still to come. See [PLAN.md](PLAN.md).
 

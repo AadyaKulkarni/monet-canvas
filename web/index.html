@@ -5,9 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>Monet Canvas</title>
+    <meta name="description" content="Sketch rough shapes and watch them become a Monet-style painting, on your own device." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://monet-canvas.aadyakulkarni.workers.dev/" />
+    <meta property="og:title" content="Monet Canvas" />
+    <meta property="og:description" content="Sketch rough shapes and watch them become a Monet-style painting, on your own device." />
+    <meta property="og:image" content="https://monet-canvas.aadyakulkarni.workers.dev/social.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
     <script>
-      // Choose light or dark before anything is drawn: the last choice, or the device's setting.
-      try { document.documentElement.dataset.theme = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') }
+      // Dark is the default. Light only if it was chosen here before.
+      try { document.documentElement.dataset.theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark' }
       catch (e) { document.documentElement.dataset.theme = 'dark' }
     </script>
   </head>

@@ -7,8 +7,8 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>Monet Canvas: blind test</title>
     <script>
-      // Choose light or dark before anything is drawn: the last choice, or the device's setting.
-      try { document.documentElement.dataset.theme = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') }
+      // Dark is the default. Light only if it was chosen here before.
+      try { document.documentElement.dataset.theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark' }
       catch (e) { document.documentElement.dataset.theme = 'dark' }
     </script>
   </head>

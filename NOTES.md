@@ -91,3 +91,10 @@ Learned part: the U-Net (colour and light). Coded part: the brushwork.
 - The "brushwork" time never included preparing the sketch. The status line now also shows a "total" that does.
 - Laptop after the second fix (WebGPU): model 67 ms, brushwork 348 ms, total 429 ms. Under the 0.5 s goal. One reading from the status line, asked for on the Poppy field example.
 - To do: time the phone.
+
+## Features added after launch
+- Code, not learned: paint mixing (light is multiplied, so blue and yellow lean green), fill, shapes, export shapes, the browser gallery.
+- "AI colour: off" renders with the brushwork only, the same as the blind test's brushwork-only picture.
+- A photo opened on the paper goes through the same path as a sketch. It was tried on one made-up picture of flat shapes, not yet on real photos.
+- The 9:16, 16:9 and other "fill" exports enlarge the 768 px painting, so they are softer than the mat versions.
+- Checked in Chromium with WebAssembly. Not checked: WebGPU, Safari, Firefox, a real phone.

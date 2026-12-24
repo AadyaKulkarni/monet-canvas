@@ -23,6 +23,15 @@ It is done when:
 | 5. Better model | Training code ready. Waiting for the blind test, then a GPU run |
 | 6. Monet cursor extension | Built and tested in Chromium. Needs trying in everyday Chrome |
 
+## Added after launch (asked for on 25 December 2026)
+
+- [x] Studio redesign, with the same layout in dark (default) and light.
+- [x] Paint mixing, line, box, oval, fill, colour picker, redo, opening a picture.
+- [x] Export in several shapes.
+- [x] "My paintings", kept in the browser. Accounts were left out: they need a server holding other people's data.
+- [x] A switch that turns the colour model off, and a note saying how the site paints.
+- [x] Link preview picture and new README pictures.
+
 ## What is left, in order
 
 ### 3. Finish and launch

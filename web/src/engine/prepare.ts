@@ -176,15 +176,21 @@ function blurLine(src: Float32Array, w: number, h: number, r: number, ch: number
   const lines = horizontal ? h : w;
   const step = (horizontal ? 1 : w) * ch;
   const lineStep = (horizontal ? w : 1) * ch;
+  const scale = 1 / (2 * r + 1);
+  const last = (len - 1) * step;
   for (let l = 0; l < lines; l++) {
     for (let k = 0; k < ch; k++) {
       const base = l * lineStep + k;
-      const at = (i: number) => src[base + Math.min(len - 1, Math.max(0, i)) * step];
-      let sum = 0;
-      for (let i = -r; i <= r; i++) sum += at(i);
+      const first = src[base], end = src[base + last];
+      let sum = first * (r + 1);
+      for (let i = 1; i <= r; i++) sum += i < len ? src[base + i * step] : end;
+      let o = base, ahead = base + (r + 1) * step, behind = base - r * step;
       for (let i = 0; i < len; i++) {
-        out[base + i * step] = sum / (2 * r + 1);
-        sum += at(i + r + 1) - at(i - r);
+        out[o] = sum * scale;
+        sum += (i + r + 1 < len ? src[ahead] : end) - (i >= r ? src[behind] : first);
+        o += step;
+        ahead += step;
+        behind += step;
       }
     }
   }

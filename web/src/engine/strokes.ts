@@ -29,6 +29,41 @@ function random(seed: number): () => number {
   };
 }
 
+/** The cells 0..count-1 in a shuffled order, the same every time. The site only ever needs a few of these. */
+const orders = new Map<number, Uint32Array>();
+function shuffled(count: number, seed: number): Uint32Array {
+  const key = count * 8 + seed;
+  let order = orders.get(key);
+  if (order) return order;
+  order = new Uint32Array(count).map((_, i) => i);
+  const rnd = random(91 + seed);
+  for (let i = count - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    const tmp = order[i];
+    order[i] = order[j];
+    order[j] = tmp;
+  }
+  if (orders.size > 40) orders.clear();
+  orders.set(key, order);
+  return order;
+}
+
+/** Gently waving, mostly horizontal strokes for areas without edges. Depends only on the size. */
+let calmCache = { n: 0, field: new Float32Array(0) };
+function calmField(n: number): Float32Array {
+  if (calmCache.n === n) return calmCache.field;
+  const field = new Float32Array(n * n * 2);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const a = 0.28 * Math.sin(x * 0.0225 + Math.sin(y * 0.03) * 1.7) + 0.12 * Math.sin(y * 0.055);
+      field[(y * n + x) * 2] = Math.cos(a);
+      field[(y * n + x) * 2 + 1] = Math.sin(a);
+    }
+  }
+  calmCache = { n, field };
+  return field;
+}
+
 /** Stroke direction and strength of edges at every guide pixel. */
 function flowField(guide: Float32Array, n: number) {
   const lum = new Float32Array(n * n);
@@ -46,6 +81,7 @@ function flowField(guide: Float32Array, n: number) {
     }
   }
   const t = blur(tensor, n, n, 3);
+  const calm = calmField(n);
   const dx = new Float32Array(n * n);
   const dy = new Float32Array(n * n);
   const edge = new Float32Array(n * n);
@@ -55,12 +91,15 @@ function flowField(guide: Float32Array, n: number) {
       const xx = t[i * 3], yy = t[i * 3 + 1], xy = t[i * 3 + 2];
       // Rounding in blur() can leave a tiny negative number, and its root would paint a black stroke.
       const strength = Math.min(1, Math.sqrt(Math.max(0, xx + yy)) / 9);
-      let a = 0.5 * Math.atan2(2 * xy, xx - yy) + Math.PI / 2; // along the edge
-      if (Math.cos(a) < 0) a += Math.PI;
-      const calm = 0.28 * Math.sin(x * 0.0225 + Math.sin(y * 0.03) * 1.7) + 0.12 * Math.sin(y * 0.055);
-      const vx = Math.cos(a) * strength + Math.cos(calm) * (1 - strength);
-      const vy = Math.sin(a) * strength + Math.sin(calm) * (1 - strength);
-      const len = Math.hypot(vx, vy) || 1;
+      // Direction along the edge, always pointing right. Same as halving the angle
+      // atan2(2xy, xx - yy) and turning it by 90 degrees, without the slow trigonometry.
+      const span = Math.sqrt((xx - yy) * (xx - yy) + 4 * xy * xy);
+      const c = span > 0 ? (xx - yy) / span : 1;
+      const ex = Math.sqrt(Math.max(0, (1 - c) / 2));
+      const ey = Math.sqrt(Math.max(0, (1 + c) / 2)) * (xy > 0 ? -1 : 1);
+      const vx = ex * strength + calm[i * 2] * (1 - strength);
+      const vy = ey * strength + calm[i * 2 + 1] * (1 - strength);
+      const len = Math.sqrt(vx * vx + vy * vy) || 1;
       dx[i] = vx / len;
       dy[i] = vy / len;
       edge[i] = strength;
@@ -121,6 +160,114 @@ function smallShapes(guide: Float32Array, n: number): Float32Array {
   return out;
 }
 
+/** Colours of the bristles in the dab being painted, RGB for each. */
+const tint = new Float32Array(15);
+
+/** Paint laid down so far: RGB already weighted by how much of it shows, and how much still shows through. */
+type Paint = { rgb: Float32Array; open: Float32Array };
+const paints = new Map<number, Paint>();
+function freshPaint(count: number): Paint {
+  let paint = paints.get(count);
+  if (!paint) {
+    if (paints.size > 3) paints.clear();
+    paint = { rgb: new Float32Array(count * 3), open: new Float32Array(count) };
+    paints.set(count, paint);
+  }
+  paint.rgb.fill(0);
+  paint.open.fill(1);
+  return paint;
+}
+
+/** Put the paint on top of the underpainting. */
+function settle(paint: Paint, d: Uint8ClampedArray): void {
+  const { rgb, open } = paint;
+  for (let i = 0, j = 0, q = 0; i < open.length; i++, j += 3, q += 4) {
+    const under = open[i] * (d[q + 3] / 255);
+    const total = 1 - open[i] + under;
+    if (total <= 0) continue;
+    d[q] = (rgb[j] + d[q] * under) / total;
+    d[q + 1] = (rgb[j + 1] + d[q + 1] * under) / total;
+    d[q + 2] = (rgb[j + 2] + d[q + 2] * under) / total;
+    d[q + 3] = total * 255;
+  }
+}
+
+/**
+ * Paint one brush dab along `path`, underneath what is already there. Drawing the bristles
+ * one by one with canvas lines looks the same, but is several times slower.
+ */
+function dab(
+  paint: Paint, S: number, path: number[], scale: number, width: number, bristles: number, alpha: number,
+): void {
+  const w = width * scale;
+  const { rgb, open } = paint;
+  const reach = (w / bristles) * 0.85; // half the thickness of one bristle
+  const side = 0.4 * w + reach;
+  const spread = (bristles - 1) / (0.8 * w);
+  const last = path.length - 4;
+  for (let p = last; p >= 0; p -= 2) {
+    const x0 = path[p] * scale, y0 = path[p + 1] * scale;
+    const x1 = path[p + 2] * scale, y1 = path[p + 3] * scale;
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    if (len === 0) continue;
+    const ux = (x1 - x0) / len, uy = (y1 - y0) / len;
+    // Overlap neighbouring pieces a little, so bends leave no gaps.
+    const from = p === 0 ? -reach : -1;
+    const to = p === last ? len + reach : len + 1;
+
+    const padY = Math.abs(ux) * side + Math.abs(uy) * reach + 1;
+    const top = Math.max(0, Math.floor(Math.min(y0, y1) - padY));
+    const bottom = Math.min(S - 1, Math.ceil(Math.max(y0, y1) + padY));
+    for (let y = top; y <= bottom; y++) {
+      const ry = y + 0.5 - y0;
+      // Work out which part of this row is inside the dab, and visit only that.
+      let lo = -1e9, hi = 1e9;
+      if (Math.abs(uy) > 1e-6) {
+        const a = (ry * ux - side - 0.5) / uy, b = (ry * ux + side + 0.5) / uy;
+        lo = Math.min(a, b);
+        hi = Math.max(a, b);
+      } else if (Math.abs(ry) > side + 0.5) continue;
+      if (Math.abs(ux) > 1e-6) {
+        const a = (from - 0.5 - ry * uy) / ux, b = (to + 0.5 - ry * uy) / ux;
+        lo = Math.max(lo, Math.min(a, b));
+        hi = Math.min(hi, Math.max(a, b));
+      } else if (ry * uy < from - 0.5 || ry * uy > to + 0.5) continue;
+      const left = Math.max(0, Math.ceil(lo + x0 - 0.5));
+      const right = Math.min(S - 1, Math.floor(hi + x0 - 0.5));
+      const along0 = (0.5 - x0) * ux + ry * uy;
+      const off0 = ry * ux - (0.5 - x0) * uy;
+      for (let i = y * S + left, x = left; x <= right; x++, i++) {
+        const shows = open[i];
+        if (shows < 0.02) continue; // already covered
+        const along = along0 + x * ux;
+        const off = off0 - x * uy;
+        // Soft edges: how much of the pixel is inside the dab.
+        let cover = side + 0.5 - (off < 0 ? -off : off);
+        const start = along - from + 0.5, end = to - along + 0.5;
+        if (start < cover) cover = start;
+        if (end < cover) cover = end;
+        if (cover <= 0) continue;
+        let k = ((off + side) * spread) | 0;
+        if (k >= bristles) k = bristles - 1;
+        // Each bristle has a round tip.
+        const past = p === 0 && along < 0 ? along : p === last && along > len ? along - len : 0;
+        if (past !== 0) {
+          const middle = off + 0.4 * w - k / spread;
+          cover = Math.min(cover, reach + 0.5 - Math.sqrt(past * past + middle * middle));
+          if (cover <= 0) continue;
+        }
+        k *= 3;
+        const a = cover >= 1 ? alpha : cover * alpha;
+        const m = shows * a;
+        rgb[i * 3] += tint[k] * m;
+        rgb[i * 3 + 1] += tint[k + 1] * m;
+        rgb[i * 3 + 2] += tint[k + 2] * m;
+        open[i] = shows - m;
+      }
+    }
+  }
+}
+
 const clamp = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
 
 /** For painting one brush mark onto something else, as the browser extension does. */
@@ -151,27 +298,23 @@ export function paintStrokes(ctx: Ctx, guide: Float32Array, n: number, draft: bo
 
   ctx.globalAlpha = 1;
   underpaint(ctx, guide, n, S, patch?.mask);
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
+  const image = ctx.getImageData(0, 0, px, px);
+  const pixels = image.data;
+  const paint = freshPaint(px * px);
 
-  LAYERS.forEach((layer, l) => {
-    if (draft && (l === 3 || l === 5)) return;
-    if (patch && layer.width > patch.maxWidth) return;
+  // Painted from the top layer down, so paint that would end up hidden can be skipped.
+  // Each stroke is seeded by its own position, so the order does not change the strokes.
+  for (let l = LAYERS.length - 1; l >= 0; l--) {
+    const layer = LAYERS[l];
+    if (draft && (l === 3 || l === 5)) continue;
+    if (patch && layer.width > patch.maxWidth) continue;
     const gap = layer.width * 0.72;
     const cols = Math.ceil(S / gap) + 1;
     const count = cols * cols;
 
-    // The same shuffled order every time.
-    const order = new Uint32Array(count).map((_, i) => i);
-    const shuffle = random(91 + l);
-    for (let i = count - 1; i > 0; i--) {
-      const j = Math.floor(shuffle() * (i + 1));
-      const tmp = order[i];
-      order[i] = order[j];
-      order[j] = tmp;
-    }
-
-    for (const cell of order) {
+    const order = shuffled(count, l);
+    for (let o = count - 1; o >= 0; o--) {
+      const cell = order[o];
       const rnd = random(cell * 7919 + l * 104729 + (patch ? patch.seed * 15485863 : 0));
       const cx = ((cell % cols) + rnd() - 0.5) * gap;
       const cy = (Math.floor(cell / cols) + rnd() - 0.5) * gap;
@@ -217,27 +360,18 @@ export function paintStrokes(ctx: Ctx, guide: Float32Array, n: number, draft: bo
 
       const bristles = draft || layer.detail ? 2 : l >= 2 ? 3 : 5;
       const w = layer.width * (0.75 + rnd() * 0.5);
-      ctx.lineWidth = (w / bristles) * 1.7;
-      ctx.globalAlpha = l === 0 || layer.detail ? 1 : 0.88;
       for (let k = 0; k < bristles; k++) {
-        const off = (k / (bristles - 1) - 0.5) * w * 0.8;
         const v = (rnd() - 0.5) * 20 * bold;
-        ctx.strokeStyle = `rgb(${clamp(r + v) | 0},${clamp(gr + v) | 0},${clamp(b + v) | 0})`;
-        ctx.beginPath();
-        for (let p = 0; p < path.length; p += 2) {
-          const q = Math.min(p, path.length - 4);
-          const tx = path[q + 2] - path[q], ty = path[q + 3] - path[q + 1];
-          const tl = Math.hypot(tx, ty) || 1;
-          const x = path[p] - (ty / tl) * off, y = path[p + 1] + (tx / tl) * off;
-          if (p === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.stroke();
+        tint[k * 3] = clamp(r + v);
+        tint[k * 3 + 1] = clamp(gr + v);
+        tint[k * 3 + 2] = clamp(b + v);
       }
+      dab(paint, px, path, px / S, w, bristles, l === 0 || layer.detail ? 1 : 0.88);
     }
-  });
-  ctx.globalAlpha = 1;
-  relief(ctx, px);
+  }
+  settle(paint, pixels);
+  relief(pixels, px);
+  ctx.putImageData(image, 0, 0);
 
   function differs(i: number, j: number): boolean {
     let d = 0;
@@ -247,7 +381,7 @@ export function paintStrokes(ctx: Ctx, guide: Float32Array, n: number, draft: bo
 
   /** Follow the flow both ways from the centre, stopping where the colour changes. */
   function trace(cx: number, cy: number, length: number, ct: number, st: number, tolerance: number): number[] {
-    const step = Math.max(2, length / 8);
+    const step = Math.max(2, length / 5);
     const g0 = at(cx, cy) * 3;
     const half = (sign: number): number[] => {
       const pts: number[] = [];
@@ -286,22 +420,20 @@ function underpaint(ctx: Ctx, guide: Float32Array, n: number, S: number, mask?: 
 }
 
 /** Light the ridges between strokes from the top left, so the paint looks thick. */
-function relief(ctx: Ctx, S: number): void {
-  const img = ctx.getImageData(0, 0, S, S);
-  const d = img.data;
+function relief(d: Uint8ClampedArray, S: number): void {
   const lum = new Float32Array(S * S);
-  for (let i = 0; i < S * S; i++) lum[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+  for (let i = 0, j = 0; i < S * S; i++, j += 4) lum[i] = d[j] * 0.3 + d[j + 1] * 0.59 + d[j + 2] * 0.11;
   for (let y = 1; y < S - 1; y++) {
     for (let x = 1; x < S - 1; x++) {
       const i = y * S + x;
-      if (d[i * 4 + 3] === 0) continue;
+      const j = i * 4;
+      if (d[j + 3] === 0) continue;
       const slope = lum[i] * 2 - lum[i - S - 1] - lum[i - 1];
       const weave = ((x >> 1) + (y >> 1)) % 2 ? 1.2 : -1.2;
       const e = Math.max(-13, Math.min(13, slope * 0.26)) + weave;
-      d[i * 4] += e;
-      d[i * 4 + 1] += e;
-      d[i * 4 + 2] += e;
+      d[j] += e;
+      d[j + 1] += e;
+      d[j + 2] += e;
     }
   }
-  ctx.putImageData(img, 0, 0);
 }

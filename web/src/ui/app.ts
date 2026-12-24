@@ -1,4 +1,3 @@
-import { signed } from './signature'
 import type { Renderer } from '../engine/renderer';
 import { DrawingCanvas } from './drawing-canvas';
 import { PALETTE } from './palette';
@@ -72,7 +71,7 @@ export async function mountApp(root: HTMLElement, renderer: Renderer): Promise<v
   $('undo').addEventListener('click', () => drawing.undo());
   $('clear').addEventListener('click', () => drawing.clear());
   $('save').addEventListener('click', () => {
-    signed(outCanvas).toBlob((blob) => {
+    outCanvas.toBlob((blob) => {
       if (!blob) return;
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);

@@ -86,6 +86,6 @@ Learned part: the U-Net (colour and light). Coded part: the brushwork.
 - Same test, 2-core machine without a GPU: about 770-870 ms before, about 260-300 ms after. Paintings look the same by eye.
 - Laptop after that fix (WebGPU): model 63 ms, brushwork 667 ms, so 0.73 s together. Still over the 0.5 s goal.
 - Second fix (code, not the model): strokes are planned once, then up to four helper threads paint one horizontal band each. If a helper fails, one thread paints as before.
-- Same three examples on the 2-core machine: pixels identical to the previous version; full painting about 340-420 ms before, about 250-385 ms after. Only 2 helpers there.
+- Same three examples on the 2-core machine: pixels identical to the previous version; brushwork about 340-420 ms before, about 250-375 ms after (the model cannot load there). Only 2 helpers there.
 - The "brushwork" time never included preparing the sketch. The status line now also shows a "total" that does.
 - To do: time the second fix on the laptop, and time the phone.

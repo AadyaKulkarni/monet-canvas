@@ -43,6 +43,7 @@ Learned part: the U-Net (colour and light). Coded part: the brushwork.
 | KID before strokes were softened | same | same | 0.227 ± 0.012 | 0.231 ± 0.013 |
 | Blind-test votes | not used | waiting | waiting | waiting |
 | Laptop time per full painting (WebGPU, before the speedup below) | | 54 ms | 1263 ms | 54 + 1263 ms |
+| Laptop time per full painting (WebGPU, after both speedups; total 429 ms with sketch preparation) | | 67 ms | 348 ms | 67 + 348 ms |
 | Phone time per full painting | | waiting | waiting | waiting |
 
 - KID (ml/scripts/kid.py) compares paintings made from blobbed test paintings with the originals, at 256 px. 100 subsets of 30.
@@ -88,4 +89,5 @@ Learned part: the U-Net (colour and light). Coded part: the brushwork.
 - Second fix (code, not the model): strokes are planned once, then up to four helper threads paint one horizontal band each. If a helper fails, one thread paints as before.
 - Same three examples on the 2-core machine: pixels identical to the previous version; brushwork about 340-420 ms before, about 250-375 ms after (the model cannot load there). Only 2 helpers there.
 - The "brushwork" time never included preparing the sketch. The status line now also shows a "total" that does.
-- To do: time the second fix on the laptop, and time the phone.
+- Laptop after the second fix (WebGPU): model 67 ms, brushwork 348 ms, total 429 ms. Under the 0.5 s goal. One reading from the status line, asked for on the Poppy field example.
+- To do: time the phone.

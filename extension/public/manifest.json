@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Monet Cursor",
   "version": "0.1.0",
-  "description": "Paint over any web page in the style of Monet. Everything stays on your device.",
+  "description": "Paint over any web page in the style of Monet. Everything stays on your device. Made by Aadya Kulkarni.",
   "permissions": ["activeTab", "scripting"],
   "background": { "service_worker": "background.js" },
   "action": { "default_title": "Turn the Monet cursor on or off" },

@@ -20,6 +20,7 @@ const CSS = `
   .swatch.active { outline: 3px solid #2f6fdf; outline-offset: 1px; }
   .text { font: inherit; color: inherit; padding: 5px 10px; background: #f1ecdd; border: 1px solid #cfc7b2; border-radius: 7px; cursor: pointer; }
   input { width: 90px; }
+  .credit { flex-basis: 100%; text-align: center; font-size: 11px; opacity: 0.65; }
   button:focus-visible, input:focus-visible { outline: 3px solid #2f6fdf; outline-offset: 1px; }
 `;
 
@@ -100,6 +101,10 @@ export class Overlay {
       button('Save', () => this.save()),
       button('Turn off', () => this.toggle()),
     );
+    const credit = document.createElement('span');
+    credit.className = 'credit';
+    credit.textContent = '© 2026 Made by Aadya Kulkarni';
+    this.bar.append(credit);
   }
 
   /** Match the window, keeping what is already painted. */
